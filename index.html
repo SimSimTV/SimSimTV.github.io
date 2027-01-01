@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimSimTV - En vivo</title>
+  <meta name="description" content="SimSimTV: tu canal en vivo. Mira la transmisión en directo, consulta la programación y únete a la comunidad.">
+  <meta name="theme-color" content="#120c18">
+  <link rel="icon" href="assets/simsim-logo.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root{
+      --accent:#ff86d0;
+      --accent2:#a78bfa;
+      --accent-soft:rgba(255,134,208,.14);
+      --glow:rgba(255,134,208,.22);
+      --glow2:rgba(167,139,250,.18);
+      --bg:#09090d;
+      --bg2:#100d16;
+      --surface:rgba(255,255,255,.045);
+      --surface-hover:rgba(255,255,255,.075);
+      --line:rgba(255,255,255,.09);
+      --text:#f2eff5;
+      --muted:#a39cad;
+      --muted2:#7d7688;
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      font-family:'Outfit',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      color:var(--text);
+      background:var(--bg);
+      overflow-x:hidden;
+      min-height:100vh;
+    }
+    body::before{
+      content:"";
+      position:fixed; inset:0; z-index:-2;
+      background:
+        radial-gradient(900px 520px at 50% -120px, var(--glow), transparent 72%),
+        radial-gradient(700px 420px at 85% 10%, var(--glow2), transparent 70%),
+        linear-gradient(180deg, #1a1122 0px, var(--bg) 760px);
+      pointer-events:none;
+    }
+    a{color:inherit;text-decoration:none}
+    img{display:block}
+    button{font:inherit;color:inherit}
+
+    /* Header */
+    .site-header{
+      position:fixed; top:0; left:0; right:0; z-index:100;
+      height:74px;
+      display:flex; align-items:center; justify-content:center;
+      padding:0 24px;
+      background:linear-gradient(180deg, rgba(9,9,13,.82), rgba(9,9,13,.35) 70%, transparent);
+      backdrop-filter:saturate(140%) blur(14px);
+      -webkit-backdrop-filter:saturate(140%) blur(14px);
+      border-bottom:1px solid transparent;
+    }
+    .brand{
+      position:absolute; left:24px;
+      display:flex; align-items:center; gap:12px;
+      min-width:0;
+    }
+    .brand-logo{
+      width:46px; height:46px; object-fit:contain; flex:0 0 auto;
+      filter:drop-shadow(0 6px 18px rgba(255,134,208,.25));
+    }
+    .brand-name{
+      font-size:24px; font-weight:800; letter-spacing:-0.02em;
+      line-height:1;
+      white-space:nowrap;
+    }
+    .brand-name span{color:var(--accent)}
+    .nav-dock{
+      display:flex; align-items:center; gap:4px;
+      padding:5px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.1);
+      background:rgba(255,255,255,.06);
+      backdrop-filter:blur(20px) saturate(160%);
+      -webkit-backdrop-filter:blur(20px) saturate(160%);
+      box-shadow:0 10px 30px rgba(0,0,0,.18);
+    }
+    .nav-link{
+      padding:11px 18px;
+      border-radius:999px;
+      font-size:15px; font-weight:600;
+      color:var(--muted);
+      transition:background .2s ease, color .2s ease, transform .2s ease;
+      white-space:nowrap;
+    }
+    .nav-link:hover{color:var(--text); background:rgba(255,255,255,.07)}
+    .nav-link.active{
+      background:var(--accent);
+      color:#1a0d16;
+      box-shadow:0 6px 22px rgba(255,134,208,.28);
+    }
+    .header-cta{
+      position:absolute; right:24px;
+      display:inline-flex; align-items:center; gap:10px;
+      padding:11px 20px;
+      border-radius:999px;
+      background:rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      font-size:15px; font-weight:700;
+      color:var(--text);
+      transition:all .2s ease;
+    }
+    .header-cta:hover{
+      background:rgba(255,255,255,.1);
+      transform:translateY(-1px);
+    }
+    .header-cta .dot{
+      width:8px; height:8px; border-radius:50%; background:#4ade80;
+      box-shadow:0 0 0 4px rgba(74,222,128,.12);
+      animation:pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse{
+      0%,100%{box-shadow:0 0 0 4px rgba(74,222,128,.12); transform:scale(1)}
+      50%{box-shadow:0 0 0 7px rgba(74,222,128,.06); transform:scale(1.15)}
+    }
+
+    /* Layout */
+    .page{
+      width:min(1280px, calc(100% - 48px));
+      margin:0 auto;
+      padding-top:104px;
+    }
+    .hero{
+      display:flex; flex-direction:column;
+      width:100%;
+      max-width:min(100%, calc((100svh - 170px) * 16 / 9));
+      margin:0 auto;
+    }
+
+    /* Player */
+    .player-wrap{
+      position:relative;
+      width:100%;
+      aspect-ratio:16/9;
+      border-radius:20px 20px 0 0;
+      overflow:hidden;
+      background:#000;
+      box-shadow:0 20px 60px rgba(0,0,0,.35);
+      isolation:isolate;
+    }
+    .player-wrap video{
+      width:100%; height:100%;
+      display:block;
+      background:#000;
+      object-fit:contain;
+    }
+    .player-overlay{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      padding:24px;
+      background:linear-gradient(180deg, rgba(10,8,14,.15), rgba(10,8,14,.55));
+      pointer-events:none;
+      opacity:0; transition:opacity .25s ease;
+    }
+    .player-overlay.show{opacity:1; pointer-events:auto}
+    .player-overlay-card{
+      max-width:520px;
+      padding:28px 28px 24px;
+      border-radius:20px;
+      background:rgba(20,16,26,.82);
+      border:1px solid rgba(255,255,255,.1);
+      backdrop-filter:blur(10px);
+      text-align:center;
+      box-shadow:0 20px 50px rgba(0,0,0,.35);
+    }
+    .player-overlay-card .icon{
+      width:54px; height:54px; margin:0 auto 14px;
+      display:grid; place-items:center;
+      border-radius:16px;
+      background:var(--accent-soft);
+      color:var(--accent);
+    }
+    .player-overlay-card h3{
+      margin:0 0 8px;
+      font-size:22px; font-weight:800; letter-spacing:-0.01em;
+    }
+    .player-overlay-card p{
+      margin:0;
+      color:var(--muted);
+      font-size:15px; line-height:1.6;
+      font-weight:500;
+    }
+    .player-overlay-card code{
+      display:inline-block; margin-top:10px;
+      padding:6px 10px; border-radius:8px;
+      background:rgba(255,255,255,.06);
+      color:#f0c8e3;
+      font-size:12px; word-break:break-all;
+    }
+
+    /* Now info */
+    .now-card{
+      position:relative;
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      gap:16px 32px;
+      padding:24px 28px 28px;
+      border-radius:0 0 20px 20px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)),
+        rgba(24,18,30,.72);
+      border:1px solid var(--line);
+      border-top:0;
+      overflow:hidden;
+    }
+    .now-card::before{
+      content:"";
+      position:absolute; right:-40px; top:-40px;
+      width:260px; height:260px; border-radius:50%;
+      background:radial-gradient(circle at 30% 30%, rgba(255,134,208,.28), transparent 68%);
+      filter:blur(10px);
+      pointer-events:none;
+    }
+    .now-main{display:flex; align-items:center; gap:22px; min-width:0}
+    .now-meta{display:flex; flex-direction:column; gap:10px; min-width:0}
+    .live-badge{
+      display:inline-flex; align-items:center; gap:10px;
+      width:fit-content;
+      padding:7px 12px;
+      border-radius:999px;
+      background:rgba(255, 77, 109, .12);
+      border:1px solid rgba(255, 77, 109, .22);
+      color:#ff8fa3;
+      font-size:13px; font-weight:800;
+      letter-spacing:.06em;
+      text-transform:uppercase;
+    }
+    .live-badge .live-dot{
+      width:8px; height:8px; border-radius:50%; background:#ff4d6d;
+      box-shadow:0 0 0 4px rgba(255,77,109,.14);
+      animation:pulseLive 1.6s ease-in-out infinite;
+    }
+    @keyframes pulseLive{
+      0%,100%{box-shadow:0 0 0 4px rgba(255,77,109,.14)}
+      50%{box-shadow:0 0 0 8px rgba(255,77,109,.05)}
+    }
+    .now-title{
+      margin:0;
+      font-size:clamp(28px, 4vw, 42px);
+      font-weight:800;
+      line-height:1.05;
+      letter-spacing:-0.03em;
+      color:#fff;
+    }
+    .now-sub{
+      margin:0;
+      font-size:16px; font-weight:500;
+      color:var(--muted);
+    }
+    .now-actions{
+      display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .btn{
+      display:inline-flex; align-items:center; gap:10px;
+      padding:14px 22px;
+      border-radius:14px;
+      border:1px solid transparent;
+      font-size:15px; font-weight:700;
+      cursor:pointer;
+      transition:transform .18s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+      white-space:nowrap;
+    }
+    .btn:hover{transform:translateY(-1px)}
+    .btn:active{transform:translateY(0)}
+    .btn-primary{
+      background:var(--accent);
+      color:#1a0d16;
+      box-shadow:0 10px 28px rgba(255,134,208,.24);
+    }
+    .btn-primary:hover{filter:brightness(1.04)}
+    .btn-secondary{
+      background:rgba(255,255,255,.05);
+      border-color:rgba(255,255,255,.1);
+      color:var(--text);
+    }
+    .btn-secondary:hover{background:rgba(255,255,255,.09)}
+    .btn svg{width:18px; height:18px; flex:0 0 auto}
+    .now-progress{
+      position:absolute; left:0; right:0; bottom:0; height:3px;
+      background:rgba(255,255,255,.08);
+    }
+    .now-progress span{
+      display:block; height:100%; width:100%;
+      background:linear-gradient(90deg, var(--accent), var(--accent2));
+      transform-origin:left;
+      animation:livebar 2.4s ease-in-out infinite;
+    }
+    @keyframes livebar{
+      0%,100%{transform:scaleX(.35); opacity:.7}
+      50%{transform:scaleX(1); opacity:1}
+    }
+
+    /* Sections */
+    .section{
+      margin-top:56px;
+      scroll-margin-top:96px;
+    }
+    .section-head{
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:16px 24px; flex-wrap:wrap;
+      margin-bottom:22px;
+    }
+    .section-title{
+      margin:0;
+      display:flex; align-items:center; gap:14px;
+      font-size:30px; font-weight:800;
+      letter-spacing:-0.02em;
+      color:#fff;
+    }
+    .section-title .title-icon{
+      width:30px; height:30px; color:var(--accent); flex:0 0 auto;
+    }
+    .section-note{
+      margin:0;
+      color:var(--muted);
+      font-size:15px; font-weight:500;
+    }
+    /* About / status cards */
+    .cards-grid{
+      display:grid;
+      grid-template-columns:repeat(3, minmax(0,1fr));
+      gap:16px;
+    }
+    .info-card{
+      padding:24px;
+      border-radius:20px;
+      background:var(--surface);
+      border:1px solid var(--line);
+      min-width:0;
+    }
+    .info-card .card-icon{
+      width:44px; height:44px;
+      display:grid; place-items:center;
+      border-radius:14px;
+      background:var(--accent-soft);
+      color:var(--accent);
+      margin-bottom:16px;
+    }
+    .info-card .card-icon svg{width:22px; height:22px}
+    .info-card h3{
+      margin:0 0 8px;
+      font-size:18px; font-weight:700;
+      letter-spacing:-0.01em;
+    }
+    .info-card p{
+      margin:0;
+      color:var(--muted);
+      font-size:15px; line-height:1.65;
+      font-weight:500;
+    }
+    .status-pill{
+      display:inline-flex; align-items:center; gap:8px;
+      margin-top:14px;
+      padding:7px 10px;
+      border-radius:999px;
+      font-size:13px; font-weight:700;
+      background:rgba(255,255,255,.05);
+      color:var(--muted);
+    }
+    .status-pill .s-dot{
+      width:8px; height:8px; border-radius:50%; background:#6b7280;
+    }
+    .status-pill.ok{color:#b7f7cf; background:rgba(74,222,128,.1)}
+    .status-pill.ok .s-dot{background:#4ade80; box-shadow:0 0 0 4px rgba(74,222,128,.1)}
+    .status-pill.bad{color:#ffb8c7; background:rgba(255,77,109,.1)}
+    .status-pill.bad .s-dot{background:#ff6b81}
+
+    /* Schedule */
+    .schedule-list{
+      display:grid;
+      grid-template-columns:repeat(2, minmax(0,1fr));
+      gap:12px;
+    }
+    .schedule-item{
+      display:flex; align-items:center; gap:16px;
+      padding:18px 20px;
+      border-radius:16px;
+      background:var(--surface);
+      border:1px solid var(--line);
+      min-width:0;
+    }
+    .schedule-time{
+      flex:0 0 auto;
+      min-width:64px;
+      font-size:15px; font-weight:800;
+      color:var(--accent);
+      font-variant-numeric:tabular-nums;
+    }
+    .schedule-name{
+      flex:1 1 auto; min-width:0;
+      font-size:16px; font-weight:600;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .schedule-tag{
+      flex:0 0 auto;
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:12px; font-weight:700;
+      color:var(--muted);
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.05);
+    }
+    .schedule-item.is-live{
+      background:linear-gradient(180deg, rgba(255,134,208,.1), rgba(255,255,255,.03));
+      border-color:rgba(255,134,208,.28);
+    }
+    .schedule-item.is-live .schedule-tag{
+      color:#1a0d16; background:var(--accent); border-color:transparent;
+    }
+    .schedule-empty{
+      padding:28px;
+      border-radius:20px;
+      background:var(--surface);
+      border:1px dashed rgba(255,255,255,.14);
+      color:var(--muted);
+      font-size:15px; line-height:1.7;
+    }
+
+    /* Community */
+    .community-card{
+      position:relative;
+      display:grid;
+      grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+      gap:28px;
+      align-items:center;
+      padding:38px;
+      border-radius:28px;
+      background:
+        radial-gradient(500px 260px at 10% 0%, rgba(255,134,208,.16), transparent 70%),
+        linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025));
+      border:1px solid var(--line);
+      overflow:hidden;
+    }
+    .community-copy h2{
+      margin:0 0 12px;
+      font-size:clamp(30px, 4vw, 46px);
+      font-weight:800;
+      line-height:1.06;
+      letter-spacing:-0.03em;
+    }
+    .community-copy p{
+      margin:0;
+      max-width:560px;
+      color:var(--muted);
+      font-size:17px; line-height:1.7;
+      font-weight:500;
+    }
+    .community-actions{
+      margin-top:24px;
+      display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    }
+    .social-list{
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .social-row{
+      display:flex; align-items:center; gap:14px;
+      padding:14px 16px;
+      border-radius:16px;
+      background:rgba(255,255,255,.035);
+      border:1px solid var(--line);
+      transition:background .2s ease, transform .2s ease;
+      min-width:0;
+    }
+    .social-row:hover{background:rgba(255,255,255,.07); transform:translateY(-1px)}
+    .social-icon{
+      width:44px; height:44px; flex:0 0 auto;
+      display:grid; place-items:center;
+      border-radius:14px;
+      background:rgba(255,255,255,.06);
+      color:#fff;
+    }
+    .social-icon.ig{background:linear-gradient(135deg,#f9ce34,#ee2a7b,#6228d7); color:#fff}
+    .social-icon.yt{background:#fff; color:#ff0033}
+    .social-icon.dc{background:#5865F2; color:#fff}
+    .social-icon svg{width:22px; height:22px}
+    .social-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px}
+    .social-name{font-size:15px; font-weight:700}
+    .social-handle{font-size:14px; color:var(--muted); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .social-arrow{color:var(--muted2); flex:0 0 auto}
+    .social-row:hover .social-arrow{color:var(--text)}
+
+    /* Footer */
+    .footer{
+      margin-top:64px;
+      padding:34px 0 44px;
+      border-top:1px solid var(--line);
+      background:linear-gradient(180deg, transparent, rgba(255,134,208,.04));
+    }
+    .footer-inner{
+      width:min(1280px, calc(100% - 48px));
+      margin:0 auto;
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:28px; flex-wrap:wrap;
+    }
+    .footer-brand{display:flex; flex-direction:column; gap:14px; max-width:420px}
+    .footer-brand-top{display:flex; align-items:center; gap:12px}
+    .footer-brand-top img{width:40px; height:40px; object-fit:contain}
+    .footer-brand-top span{font-size:22px; font-weight:800; letter-spacing:-0.02em}
+    .footer-brand-top span em{font-style:normal; color:var(--accent)}
+    .footer-about{
+      margin:0;
+      color:var(--muted);
+      font-size:15px; line-height:1.7;
+      font-weight:500;
+    }
+    .footer-cols{display:flex; gap:48px; flex-wrap:wrap}
+    .footer-col{display:flex; flex-direction:column; gap:10px; min-width:140px}
+    .footer-col h4{
+      margin:0 0 4px;
+      font-size:13px; font-weight:700;
+      letter-spacing:.06em; text-transform:uppercase;
+      color:#d8d2df;
+    }
+    .footer-col a{
+      color:var(--muted);
+      font-size:15px; font-weight:500;
+      transition:color .2s ease;
+    }
+    .footer-col a:hover{color:var(--text)}
+    .footer-bottom{
+      width:min(1280px, calc(100% - 48px));
+      margin:28px auto 0;
+      padding-top:20px;
+      border-top:1px solid rgba(255,255,255,.06);
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px; flex-wrap:wrap;
+      color:var(--muted2);
+      font-size:14px; font-weight:500;
+    }
+
+    /* Responsive */
+    @media (max-width: 980px){
+      .now-card{grid-template-columns:1fr; align-items:flex-start}
+      .now-actions{justify-content:flex-start}
+      .cards-grid{grid-template-columns:1fr}
+      .community-card{grid-template-columns:1fr; padding:28px}
+    }
+    @media (max-width: 720px){
+      .site-header{height:68px; padding:0 16px; justify-content:space-between}
+      .brand{position:static}
+      .brand-name{font-size:21px}
+      .brand-logo{width:40px; height:40px}
+      .nav-dock{
+        position:fixed; left:16px; right:16px; bottom:16px; top:auto;
+        justify-content:space-between;
+        padding:6px;
+        background:rgba(20,16,26,.88);
+        box-shadow:0 16px 40px rgba(0,0,0,.35);
+      }
+      .nav-link{flex:1; text-align:center; padding:12px 10px; font-size:14px}
+      .header-cta span.label{display:none}
+      .header-cta{position:static; padding:11px 12px}
+      .page{width:min(1280px, calc(100% - 32px)); padding-top:92px; padding-bottom:92px}
+      .player-wrap{border-radius:16px 16px 0 0}
+      .now-card{padding:20px 18px 24px; border-radius:0 0 16px 16px}
+      .now-main{gap:14px}
+      .now-title{font-size:30px}
+      .schedule-list{grid-template-columns:1fr}
+      .section-title{font-size:26px}
+      .footer-inner, .footer-bottom{width:min(1280px, calc(100% - 32px))}
+    }
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{animation:none !important; transition:none !important; scroll-behavior:auto !important}
+    }
+  </style>
+</head><body>
+  <!-- Header -->
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="SimSimTV inicio">
+      <img class="brand-logo" src="assets/simsim-logo.png" alt="Logo de SimSimTV">
+      <div class="brand-name">SimSim<span>TV</span></div>
+    </a>
+
+    <nav class="nav-dock" aria-label="Navegación principal">
+      <a class="nav-link active" href="#inicio">Inicio</a>
+      <a class="nav-link" href="#programacion">Programación</a>
+      <a class="nav-link" href="#comunidad">Comunidad</a>
+    </nav>
+
+    <a class="header-cta" href="#player" id="headerLiveCta" aria-label="Ir al reproductor en vivo">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="label">En vivo</span>
+    </a>
+  </header>
+
+  <main class="page" id="inicio">
+    <!-- Hero / Player -->
+    <section class="hero" aria-label="Reproductor en vivo">
+      <div class="player-wrap" id="player">
+        <video id="video" controls autoplay muted playsinline preload="metadata" poster=""></video>
+        <div class="player-overlay" id="playerOverlay" aria-live="polite">
+          <div class="player-overlay-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="m9 9 6 3-6 3z"/>
+              </svg>
+            </div>
+            <h3>La señal no está disponible</h3>
+            <p id="overlayMessage">Estamos conectando con la transmisión. Si el problema continúa, revisa la URL del stream.</p>
+            <code id="overlayUrl"></code>
+          </div>
+        </div>
+      </div>
+
+      <div class="now-card">
+        <div class="now-main">
+          <div class="now-meta">
+            <div class="live-badge">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="liveBadgeText">En vivo</span>
+            </div>
+            <h1 class="now-title">SimSimTV</h1>
+            <p class="now-sub" id="nowSub">Tu canal en directo, listo para verse en cualquier momento.</p>
+          </div>
+        </div>
+        <div class="now-actions">
+          <button class="btn btn-primary" id="btnPlay" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span>Reproducir</span>
+          </button>
+          <button class="btn btn-secondary" id="btnMute" type="button" aria-pressed="true">
+            <svg id="iconMute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H2v6h4l5 4z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>
+            </svg>
+            <span id="muteLabel">Activar sonido</span>
+          </button>
+        </div>
+        <div class="now-progress" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+
+    <!-- Status / About -->
+    <section class="section" aria-label="Sobre SimSimTV">
+      <div class="section-head">
+        <h2 class="section-title">
+          <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+          </svg>
+          Sobre el canal
+        </h2>
+        <p class="section-note">Todo lo que necesitas para ver SimSimTV en un solo lugar.</p>
+      </div>
+
+      <div class="cards-grid">
+        <article class="info-card">
+          <div class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <h3>Señal en directo</h3>
+          <p>Mira la transmisión en tiempo real desde el reproductor. Funciona en navegador y dispositivos compatibles con HLS.</p>
+          <div class="status-pill" id="statusPill"><span class="s-dot"></span><span id="statusText">Comprobando señal...</span></div>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+          </div>
+          <h3>Programación</h3>
+          <p>Consulta lo que viene en SimSimTV. La programación se puede actualizar fácilmente desde este mismo archivo.</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>Comunidad</h3>
+          <p>Acompaña la transmisión, comparte el canal y mantente al tanto de lo que pasa en SimSimTV.</p>
+        </article>
+      </div>
+    </section>
+    <!-- Programación -->
+    <section class="section" id="programacion" aria-label="Programación">
+      <div class="section-head">
+        <h2 class="section-title">
+          <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>
+          </svg>
+          Programación
+        </h2>
+        <p class="section-note" id="scheduleNote">Horarios de ejemplo — edítalos en el HTML para poner los reales.</p>
+      </div>
+
+      <div class="schedule-list" id="scheduleList">
+        <div class="schedule-item is-live">
+          <div class="schedule-time">Ahora</div>
+          <div class="schedule-name">Transmisión en vivo</div>
+          <div class="schedule-tag">En vivo</div>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">18:00</div>
+          <div class="schedule-name">Bloque musical</div>
+          <div class="schedule-tag">Música</div>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">20:00</div>
+          <div class="schedule-name">Programa especial</div>
+          <div class="schedule-tag">Especial</div>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">22:00</div>
+          <div class="schedule-name">Cierre de transmisión</div>
+          <div class="schedule-tag">Noche</div>
+        </div>
+      </div>
+      <!--
+        TIP: Para personalizar la programación, edita los bloques .schedule-item de arriba.
+        Puedes cambiar la hora, el nombre y la etiqueta. Marca el actual con la clase "is-live".
+      -->
+    </section>
+
+    <!-- Comunidad -->
+    <section class="section" id="comunidad" aria-label="Comunidad">
+      <div class="community-card">
+        <div class="community-copy">
+          <h2>Únete a la comunidad de SimSimTV</h2>
+          <p>Sigue el canal, comparte la señal en vivo y no te pierdas lo que viene. Agrega aquí tus redes o tu servidor para que tu audiencia te encuentre fácil.</p>
+          <div class="community-actions">
+            <a class="btn btn-primary" href="#" id="primarySocial" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              <span>Visitar canal</span>
+            </a>
+            <a class="btn btn-secondary" href="#inicio">
+              <span>Volver al inicio</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="social-list">
+          <a class="social-row" href="#" id="socialInstagram" target="_blank" rel="noopener">
+            <span class="social-icon ig" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+            </span>
+            <span class="social-text">
+              <span class="social-name">Instagram</span>
+              <span class="social-handle">@simsimtv</span>
+            </span>
+            <svg class="social-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+
+          <a class="social-row" href="#" id="socialYoutube" target="_blank" rel="noopener">
+            <span class="social-icon yt" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.13C19.55 3.56 12 3.56 12 3.56s-7.55 0-9.39.51A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .61 5.8 3 3 0 0 0 2.11 2.13c1.84.51 9.39.51 9.39.51s7.55 0 9.39-.51a3 3 0 0 0 2.11-2.13A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8ZM9.55 15.57V8.43L15.82 12l-6.27 3.57Z"/></svg>
+            </span>
+            <span class="social-text">
+              <span class="social-name">YouTube</span>
+              <span class="social-handle">SimSimTV</span>
+            </span>
+            <svg class="social-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+
+          <a class="social-row" href="#" id="socialDiscord" target="_blank" rel="noopener">
+            <span class="social-icon dc" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.42 2.85a.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.48 0 12.64 12.64 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.9 1.52.07.07 0 0 0-.03.03C.51 9.05-.35 13.58.07 18.05a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .09-.03c.46-.63.87-1.3 1.22-2.01a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.1.25-.2.37-.3a.08.08 0 0 1 .08-.01c3.93 1.8 8.18 1.8 12.07 0a.08.08 0 0 1 .08.01c.12.1.25.2.37.3a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.88.9a.08.08 0 0 0-.04.11c.36.71.77 1.38 1.22 2.01a.08.08 0 0 0 .09.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.17-.84-9.66-3.55-13.65a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.33-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.16-1.09-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.33-.95 2.42-2.16 2.42Z"/></svg>
+            </span>
+            <span class="social-text">
+              <span class="social-name">Discord</span>
+              <span class="social-handle">Únete al servidor</span>
+            </span>
+            <svg class="social-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="footer-brand-top">
+          <img src="assets/simsim-logo.png" alt="SimSimTV">
+          <span>SimSim<em>TV</em></span>
+        </div>
+        <p class="footer-about">SimSimTV es un canal en vivo hecho para compartir momentos, música y entretenimiento con su comunidad.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>Canal</h4>
+          <a href="#inicio">Inicio</a>
+          <a href="#programacion">Programación</a>
+          <a href="#comunidad">Comunidad</a>
+        </div>
+        <div class="footer-col">
+          <h4>En directo</h4>
+          <a href="#player">Ver transmisión</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year"></span> SimSimTV. Todos los derechos reservados.</span>
+      <span>Hecho con cariño para la comunidad.</span>
+    </div>
+  </footer>
+  <script>
+    // ==========================
+    // CONFIGURACIÓN RÁPIDA
+    // ==========================
+    // 1) Pon aquí la URL real de tu stream HLS (.m3u8).
+    //    Si abres la web en esta misma PC (localhost), usa automáticamente MediaMTX local:
+    const LOCAL_STREAM = 'http://127.0.0.1:8888/simsim/index.m3u8';
+    const PUBLIC_STREAM = 'https://TU-DIRECCION-PUBLICA/simsim/index.m3u8';
+    const STREAM_URL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      ? LOCAL_STREAM
+      : PUBLIC_STREAM;
+
+    // 2) Pon aquí tus redes (deja '#' si aún no tienes el enlace):
+    const SOCIALS = {
+      instagram: '#', // ej: 'https://www.instagram.com/simsimtv'
+      youtube:   '#', // ej: 'https://www.youtube.com/@simsimtv'
+      discord:   '#'  // ej: 'https://discord.gg/tu-invitacion'
+    };
+
+    // ==========================
+    // LÓGICA DEL REPRODUCTOR
+    // ==========================
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('playerOverlay');
+    const overlayMessage = document.getElementById('overlayMessage');
+    const overlayUrl = document.getElementById('overlayUrl');
+    const statusPill = document.getElementById('statusPill');
+    const statusText = document.getElementById('statusText');
+    const liveBadgeText = document.getElementById('liveBadgeText');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnMute = document.getElementById('btnMute');
+    const muteLabel = document.getElementById('muteLabel');
+    const iconMute = document.getElementById('iconMute');
+
+    overlayUrl.textContent = STREAM_URL;
+
+    function setStatus(state, text) {
+      statusPill.className = 'status-pill ' + (state || '');
+      statusText.textContent = text;
+    }
+
+    function showOverlay(message) {
+      if (message) overlayMessage.textContent = message;
+      overlay.classList.add('show');
+    }
+    function hideOverlay() {
+      overlay.classList.remove('show');
+    }
+
+    function isPlaceholder(url) {
+      return !url || /TU-DIRECCION-PUBLICA/i.test(url);
+    }
+
+    function updatePlayButton() {
+      const playing = !video.paused && !video.ended;
+      btnPlay.querySelector('span').textContent = playing ? 'Pausar' : 'Reproducir';
+      btnPlay.querySelector('svg').outerHTML = playing
+        ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+    }
+
+    function renderMuteButton() {
+      const muted = video.muted || video.volume === 0;
+      btnMute.setAttribute('aria-pressed', String(muted));
+      muteLabel.textContent = muted ? 'Activar sonido' : 'Silenciar';
+      const icon = document.getElementById('iconMute');
+      icon.outerHTML = muted
+        ? '<svg id="iconMute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>'
+        : '<svg id="iconMute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    }
+
+    btnPlay.addEventListener('click', async () => {
+      try {
+        if (video.paused) { await video.play(); }
+        else { video.pause(); }
+      } catch (e) { /* autoplay restrictions; user gesture already happened */ }
+      // refresh icon ref after possible outerHTML changes
+    });
+    btnMute.addEventListener('click', () => {
+      video.muted = !video.muted;
+      if (!video.muted && video.volume === 0) video.volume = 1;
+      renderMuteButton();
+    });
+
+    video.addEventListener('play', updatePlayButton);
+    video.addEventListener('pause', updatePlayButton);
+    video.addEventListener('playing', () => {
+      hideOverlay();
+      setStatus('ok', 'Señal en línea');
+      liveBadgeText.textContent = 'En vivo';
+    });
+    video.addEventListener('waiting', () => {
+      setStatus('', 'Conectando...');
+    });
+    video.addEventListener('error', () => {
+      setStatus('bad', 'Sin señal');
+      showOverlay('No se pudo cargar la transmisión. Verifica que la URL del stream sea correcta y que esté en línea.');
+    });
+
+    function initPlayer() {
+      if (isPlaceholder(STREAM_URL)) {
+        setStatus('bad', 'Configura tu stream');
+        showOverlay('Falta configurar la URL del stream. Abre index.html y reemplaza TU-DIRECCION-PUBLICA por la dirección real de tu transmisión (.m3u8).');
+        return;
+      }
+
+      setStatus('', 'Conectando con la señal...');
+
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          liveDurationInfinity: true,
+          backBufferLength: 30
+        });
+        hls.loadSource(STREAM_URL);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          hideOverlay();
+          video.play().catch(() => {
+            // Autoplay with sound may be blocked; keep muted autoplay.
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+        });
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data && data.fatal) {
+            setStatus('bad', 'Sin señal');
+            const details = data.details ? ' (' + data.details + ')' : '';
+            showOverlay('No se pudo reproducir la transmisión' + details + '. Revisa que el stream esté activo.');
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              hls.startLoad();
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              hls.destroy();
+            }
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        // Safari / iOS native HLS
+        video.src = STREAM_URL;
+        video.addEventListener('loadedmetadata', () => {
+          video.play().catch(() => {});
+        });
+      } else {
+        setStatus('bad', 'Navegador no compatible');
+        showOverlay('Tu navegador no soporta reproducción HLS. Prueba con una versión reciente de Chrome, Edge, Firefox o Safari.');
+      }
+    }
+
+    // ==========================
+    // REDES SOCIALES
+    // ==========================
+    function applySocial(id, url, fallbackLabel) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (url && url !== '#') {
+        el.href = url;
+      } else {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          // Keep the page usable even without configured links.
+          el.querySelector('.social-handle').textContent = 'Agrega tu enlace en index.html';
+        });
+      }
+    }
+    applySocial('socialInstagram', SOCIALS.instagram);
+    applySocial('socialYoutube', SOCIALS.youtube);
+    applySocial('socialDiscord', SOCIALS.discord);
+
+    const primarySocial = document.getElementById('primarySocial');
+    const firstReal = SOCIALS.instagram !== '#' ? SOCIALS.instagram
+                    : SOCIALS.youtube !== '#' ? SOCIALS.youtube
+                    : SOCIALS.discord !== '#' ? SOCIALS.discord
+                    : null;
+    if (firstReal) {
+      primarySocial.href = firstReal;
+    } else {
+      primarySocial.href = '#comunidad';
+      primarySocial.removeAttribute('target');
+      primarySocial.querySelector('span').textContent = 'Configurar redes';
+      primarySocial.addEventListener('click', (e) => {
+        // scroll to community; hint is in the section
+      });
+    }
+
+    // ==========================
+    // NAV ACTIVA AL HACER SCROLL
+    // ==========================
+    const navLinks = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
+    const sections = navLinks
+      .map(a => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+
+    function syncNav() {
+      let currentId = 'inicio';
+      const offset = 140;
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= offset && rect.bottom > offset) { currentId = sec.id; break; }
+        if (rect.top <= offset) currentId = sec.id;
+      }
+      navLinks.forEach(a => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + currentId);
+      });
+    }
+    window.addEventListener('scroll', syncNav, { passive: true });
+    syncNav();
+
+    // Footer year
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Go
+    initPlayer();
+    updatePlayButton();
+    renderMuteButton();
+  </script>
+</body>
+</html>
